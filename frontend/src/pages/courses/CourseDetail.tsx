@@ -21,6 +21,7 @@ import DreamCompanies from "../../components/course/DreamCompanies";
 import FeeRegistration from "../../components/course/FeeRegistration";
 import FAQSection from "../../components/course/FAQSection";
 import EnrollmentForm from "../../components/course/EnrollmentForm";
+import BatchSelection from "../../components/course/BatchSelection";
 
 // ✅ Import local assets
 import googleLogo from "../../assets/companies/google.png";
@@ -38,10 +39,12 @@ const CourseDetail: React.FC = () => {
   const [enrollment, setEnrollment] = useState<Enrollment | null>(null);
   const [loading, setLoading] = useState(true);
   const [showEnrollmentForm, setShowEnrollmentForm] = useState(false);
+  const [selectedBatchId, setSelectedBatchId] = useState<string | null>(null);
 
   // ✅ Section Refs
   const sectionRefs: Record<string, React.RefObject<HTMLDivElement>> = {
     hero: useRef(null),
+    batches: useRef(null),
     details: useRef(null),
     outcomes: useRef(null),
     highlights: useRef(null),
@@ -105,7 +108,7 @@ const CourseDetail: React.FC = () => {
       // Close the form
       setShowEnrollmentForm(false);
       
-      // Proceed with payment
+      // Proceed with payment (now includes batch selection)
       await processPayment();
     } catch (error: any) {
       console.error("Error submitting enrollment form:", error);
@@ -119,7 +122,8 @@ const CourseDetail: React.FC = () => {
     // 🆓 Free course → enroll directly
     if (course.price === 0) {
       try {
-        await enrollmentAPI.enrollInCourse(course._id);
+        // Include batch selection if available
+        await enrollmentAPI.enrollInCourse(course._id, selectedBatchId || undefined);
         await fetchCourseData();
         navigate(`/learn/${course._id}`);
       } catch (error: any) {
@@ -169,6 +173,7 @@ const CourseDetail: React.FC = () => {
                   razorpay_payment_id: response.razorpay_payment_id,
                   razorpay_signature: response.razorpay_signature,
                   courseId: course._id,
+                  batchId: selectedBatchId, // Include batch selection
                 }),
               }
             );
@@ -320,6 +325,7 @@ const CourseDetail: React.FC = () => {
       <div className="sticky top-16 bg-white shadow z-40 border-b">
         <div className="max-w-8xl mx-auto flex items-center px-6 py-3 overflow-x-auto space-x-3 text-sm font-medium">
           {[
+            { key: "batches", label: "Select Batch" },
             { key: "description", label: "About Course" },
             { key: "curriculum", label: "Curriculum" },
             { key: "tools", label: "Tools & Tech" },
@@ -349,6 +355,18 @@ const CourseDetail: React.FC = () => {
         <div ref={sectionRefs.hero}>
           <CourseHero course={course} enrollment={enrollment} onEnroll={handleEnroll} />
         </div>
+        
+        {/* 🔹 Batch Selection Section */}
+        <div ref={sectionRefs.batches} className="py-16 bg-gradient-to-br from-blue-50 via-white to-indigo-50">
+          <div className="max-w-7xl mx-auto px-6">
+            <BatchSelection 
+              courseId={course._id} 
+              onBatchSelect={setSelectedBatchId}
+              selectedBatchId={selectedBatchId}
+            />
+          </div>
+        </div>
+        
         <div ref={sectionRefs.description}>
           <CourseDescription description={course.description || ""} />
         </div>

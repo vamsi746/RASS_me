@@ -1,18 +1,19 @@
 import express from 'express';
 import Enrollment from '../models/Enrollment.js';
 import Course from '../models/Course.js';
+import CourseBatch from '../models/CourseBatch.js';
 import { authenticate, authorize } from '../middleware/auth.js';
 
 const router = express.Router();
 
-// Enroll in course
+// Enroll in course (with optional batch)
 router.post('/', authenticate, async (req, res) => {
   try {
     console.log("=== Enrollment Request Received ===");
     console.log("User ID:", req.user._id);
     console.log("Request body:", JSON.stringify(req.body, null, 2));
     
-    const { courseId } = req.body;
+    const { courseId, batchId } = req.body;
     
     // Validate required fields
     if (!courseId) {
@@ -20,16 +21,26 @@ router.post('/', authenticate, async (req, res) => {
       return res.status(400).json({ message: 'Course ID is required' });
     }
 
-    // Check if already enrolled
-    const existingEnrollment = await Enrollment.findOne({
+    // Check if already enrolled in this course/batch combination
+    const enrollmentFilter = {
       student: req.user._id,
       course: courseId
-    });
+    };
+    
+    // If batch enrollment, check for same batch; otherwise check for any enrollment
+    if (batchId) {
+      enrollmentFilter.batch = batchId;
+    }
+    
+    const existingEnrollment = await Enrollment.findOne(enrollmentFilter);
     console.log("Existing enrollment check:", existingEnrollment);
 
     if (existingEnrollment) {
-      console.log("User already enrolled in this course");
-      return res.status(400).json({ message: 'Already enrolled in this course' });
+      const message = batchId 
+        ? 'Already enrolled in this batch' 
+        : 'Already enrolled in this course';
+      console.log(message);
+      return res.status(400).json({ message });
     }
 
     const course = await Course.findById(courseId);
@@ -38,6 +49,36 @@ router.post('/', authenticate, async (req, res) => {
       return res.status(404).json({ message: 'Course not found' });
     }
     console.log("Course found:", course.title, "Modules count:", course.modules?.length || 0);
+
+    // If batchId provided, validate batch
+    let batch = null;
+    if (batchId) {
+      batch = await CourseBatch.findById(batchId);
+      if (!batch) {
+        console.log("Batch not found:", batchId);
+        return res.status(404).json({ message: 'Batch not found' });
+      }
+
+      // Verify batch belongs to this course
+      if (batch.course.toString() !== courseId) {
+        console.log("Batch does not belong to this course");
+        return res.status(400).json({ message: 'Batch does not belong to this course' });
+      }
+
+      // Check batch availability
+      batch.updateStatus();
+      if (!batch.isEnrollmentOpen) {
+        console.log("Batch enrollment is closed");
+        return res.status(400).json({ 
+          message: 'Batch enrollment is closed',
+          status: batch.status,
+          isFull: batch.isFull,
+          enrollmentEndDate: batch.enrollmentEndDate
+        });
+      }
+
+      console.log("Batch validated:", batch.batchName, "Seats remaining:", batch.seatsRemaining);
+    }
 
     // Create enrollment with progress tracking
     let progressData = [];
@@ -58,9 +99,11 @@ router.post('/', authenticate, async (req, res) => {
     const enrollment = new Enrollment({
       student: req.user._id,
       course: courseId,
+      batch: batchId || null,
       progress: progressData
     });
     console.log("Enrollment object created with progress items:", enrollment.progress.length);
+    if (batchId) console.log("Enrollment linked to batch:", batchId);
 
     await enrollment.save();
     console.log("Enrollment saved successfully");
@@ -69,6 +112,12 @@ router.post('/', authenticate, async (req, res) => {
     course.enrollmentCount += 1;
     await course.save();
     console.log("Course enrollment count updated");
+
+    // Update batch enrollment count if batch enrollment
+    if (batch) {
+      await batch.incrementEnrollment();
+      console.log("Batch enrollment count updated:", batch.enrolledCount + 1);
+    }
 
     // Add to user's enrolled courses
     req.user.enrolledCourses.push(courseId);
@@ -104,6 +153,10 @@ router.get('/my-courses', authenticate, async (req, res) => {
          path: 'instructor',
          select: 'name _id role' // include id + role
        }
+     })
+     .populate({
+       path: 'batch',
+       select: 'batchName batchCode startDate endDate status schedule mode'
      })
       .sort({ enrolledAt: -1 });
 

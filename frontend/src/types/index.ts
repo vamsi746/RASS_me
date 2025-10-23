@@ -105,6 +105,7 @@ export interface Enrollment {
     role?: string;
   }; // ✅ always an object now
   course: Course;
+  batch?: CourseBatch; // 🔹 New: Optional batch reference
   enrolledAt: string;
   progress: ModuleProgress[];
   completed: boolean;
@@ -121,6 +122,48 @@ export interface ModuleProgress {
   completed: boolean;
   completedAt?: string;
   watchTime: number;
+}
+
+// 🔹 CourseBatch interface for batch-based course management
+export interface CourseBatch {
+  _id: string;
+  course: string | Course;
+  batchName: string;
+  batchCode: string;
+  instructor: {
+    _id: string;
+    name: string;
+    email: string;
+    profile?: {
+      avatar?: string;
+      bio?: string;
+    };
+  };
+  startDate: string;
+  endDate: string;
+  enrollmentStartDate: string;
+  enrollmentEndDate: string;
+  maxStudents: number;
+  enrolledCount: number;
+  status: 'upcoming' | 'enrolling' | 'ongoing' | 'completed' | 'cancelled';
+  schedule?: {
+    days: string[];
+    timeSlot: string;
+  };
+  mode: 'online' | 'offline' | 'hybrid';
+  location?: string;
+  meetingLink?: string;
+  price: number;
+  description?: string;
+  isActive: boolean;
+  createdBy: string;
+  createdAt: string;
+  updatedAt: string;
+  // Virtual fields
+  isEnrollmentOpen?: boolean;
+  isFull?: boolean;
+  seatsRemaining?: number;
+  durationDays?: number;
 }
 
 export interface Assignment {

@@ -80,8 +80,8 @@ export const courseAPI = {
 
 /* ---------------- ENROLLMENTS ---------------- */
 export const enrollmentAPI = {
-  enrollInCourse: (courseId: string) =>
-    apiClient.post("/enrollments", { courseId }),
+  enrollInCourse: (courseId: string, batchId?: string) =>
+    apiClient.post("/enrollments", { courseId, batchId }),
   getMyEnrollments: () => apiClient.get("/enrollments/my-courses"),
   updateProgress: (data: any) => apiClient.post("/enrollments/progress", data),
   getCourseEnrollments: (courseId: string) =>

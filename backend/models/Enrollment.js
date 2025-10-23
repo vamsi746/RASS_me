@@ -27,6 +27,12 @@ const enrollmentSchema = new mongoose.Schema({
     ref: 'Course',
     required: true
   },
+  batch: {
+    type: mongoose.Schema.Types.ObjectId,
+    ref: 'CourseBatch',
+    default: null,
+    index: true
+  },
   enrolledAt: {
     type: Date,
     default: Date.now

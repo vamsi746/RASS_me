@@ -17,6 +17,7 @@ import {
   FileText,
   ForkKnife,
   SheetIcon,
+  Layers,
 } from "lucide-react";
 import { User, Course } from "../../types";
 import { useNavigate } from "react-router-dom";
@@ -263,6 +264,13 @@ const AdminDashboard: React.FC = () => {
               icon: <BookOpen className="h-6 w-6 text-blue-600" />,
               color: "bg-blue-100",
               action: () => navigate("/admin/add-course"),
+            },
+            {
+              title: "Batch Management",
+              desc: "Create and manage course batches",
+              icon: <Layers className="h-6 w-6 text-purple-600" />,
+              color: "bg-purple-100",
+              action: () => navigate("/admin/batches"),
             },
             {
               title: "Support Tickets",
